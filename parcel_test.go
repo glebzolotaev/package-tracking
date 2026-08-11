@@ -32,6 +32,8 @@ func setupDB(t *testing.T) *sql.DB {
 	db, err := sql.Open("sqlite", ":memory:")
 	require.NoError(t, err)
 
+	db.SetConnMaxLifetime(0)
+
 	_, err = db.Exec(`
 	CREATE TABLE IF NOT EXISTS parcel (
 		number INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,18 +43,21 @@ func setupDB(t *testing.T) *sql.DB {
 		created_at TEXT NOT NULL
 	)
 	`)
-	require.NoError(t, err)
+	require.NoError(t, err, "failed to create the parcel table")
 
 	t.Cleanup(func() {
-		_ = db.Close()
+		if err := db.Close(); err != nil {
+			t.Logf("Error closing the database: %v", err)
+		}
 	})
+
 	return db
 }
 
 // TestAddGetDelete проверяет добавление, получение и удаление посылки
 func TestAddGetDelete(t *testing.T) {
 	// prepare
-	db, err := setupDB(t)
+	db := setupDB(t)
 	store := NewParcelStore(db)
 	parcel := getTestParcel()
 
@@ -82,7 +87,7 @@ func TestAddGetDelete(t *testing.T) {
 // TestSetAddress проверяет обновление адреса
 func TestSetAddress(t *testing.T) {
 	// prepare
-	db, err := setupDB(t)
+	db := setupDB(t)
 	store := NewParcelStore(db)
 	parcel := getTestParcel()
 
@@ -105,7 +110,7 @@ func TestSetAddress(t *testing.T) {
 // TestSetStatus проверяет обновление статуса
 func TestSetStatus(t *testing.T) {
 	// prepare
-	db, err := setupDB(t)
+	db := setupDB(t)
 	store := NewParcelStore(db)
 	parcel := getTestParcel()
 
@@ -128,7 +133,7 @@ func TestSetStatus(t *testing.T) {
 // TestGetByClient проверяет получение посылок по идентификатору клиента
 func TestGetByClient(t *testing.T) {
 	// prepare
-	db, err := setupDB(t)
+	db := setupDB(t)
 	store := NewParcelStore(db)
 
 	parcels := []Parcel{
@@ -162,7 +167,7 @@ func TestGetByClient(t *testing.T) {
 	require.Len(t, storedParcels, len(parcels))
 
 	// check
-	for _, parcel := range storedParcels {
+	for _, p := range storedParcels {
 		expected, ok := parcelMap[p.Number]
 		require.True(t, ok, "parcel with number %d missing from expected", p.Number)
 		require.Equal(t, expected.Client, p.Client)

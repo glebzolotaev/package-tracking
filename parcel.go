@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"errors"
 )
 
 type ParcelStore struct {
